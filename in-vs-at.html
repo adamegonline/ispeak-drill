@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>in VS at — iSpeak</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root{
+      --gold: #B8860B;   /* dark goldenrod */
+      --text: #333;
+      --muted: #555;
+      --bg: #fefefe;
+      --black: #000;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body{
+      margin: 40px;
+      font-family: Arial, Helvetica, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      position: relative;
+      padding-top: 120px; /* space for identity + nav */
+    }
+
+    /* Top-left identity (company larger than name), both dark gold */
+    .identity{
+      position: absolute;
+      top: 10px;
+      left: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      color: var(--gold);
+      line-height: 1.12;
+      font-weight: 700;
+      z-index: 20;
+    }
+    .identity .company{ font-size: 20px; color: var(--gold); }
+    .identity .name{ font-size: 16px; color: var(--gold); font-weight: 600; }
+
+    /* Top center nav (tabs) */
+    .nav{
+      position: absolute;
+      top: 16px;
+      left: 0; right: 0;
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      z-index: 19;
+    }
+    .nav button{
+      background: #fff;
+      color: #000;
+      border: 2px solid var(--gold);
+      border-radius: 24px;
+      padding: 8px 14px;
+      font-size: 14px;
+      cursor: pointer;
+      transition: background-color .15s ease, color .15s ease, border-color .15s ease;
+    }
+    .nav button:hover{
+      background: var(--gold);
+      color: #fff;
+      border-color: var(--gold);
+    }
+    .nav button.active{
+      background: var(--gold);
+      color: #fff;
+      border-color: var(--gold);
+      font-weight: 700;
+    }
+
+    /* Titles + separator */
+    h1{
+      text-align: center;
+      color: var(--black);
+      margin: 6px 0 10px;
+      font-size: 32px;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+    .separator{
+      width: 100%;
+      border: none;
+      border-top: 1px solid var(--black); /* normal thin line */
+      margin-bottom: 10px;
+    }
+
+    /* INSTRUCTIONS BLOCK (Page 1) */
+    .instructions-block{
+      max-width: 900px;
+      margin: 0 auto 8px;         /* align with exercise width */
+    }
+    .instructions-row{
+      display: flex;
+      align-items: center;
+      justify-content: flex-start; /* left aligned */
+      gap: 8px;
+      font-size: 18px;
+      font-weight: bold;
+      text-align: left;
+    }
+    .globe-btn{
+      background: var(--gold);
+      color: #fff;
+      border: none;
+      border-radius: 50%;
+      width: 28px;
+      height: 28px;
+      font-size: 16px;
+      cursor: pointer;
+      vertical-align: middle;
+    }
+    .globe-btn:hover{ background: #a0740a; }
+
+    .translation{
+      margin: 6px 0 20px;          /* directly under the English line */
+      padding: 10px 12px;
+      border: 1px solid var(--gold);
+      border-radius: 8px;
+      background: #fff;
+    }
+    .translation[hidden]{ display: none; }
+    .translation p{
+      margin: 0;
+      font-size: 18px;
+      direction: rtl;              /* Arabic reading direction */
+      unicode-bidi: isolate;
+    }
+
+    /* Exercise areas (Page 1 default) */
+    .exercise{
+      max-width: 900px;
+      margin: 0 auto;
+      font-size: 18px;
+      line-height: 2.2;
+    }
+
+    /* Inline blanks (Page 1) */
+    input[type="text"].blank{
+      border: none;
+      border-bottom: 2px solid var(--muted);
+      font-size: 18px;
+      width: 48px;            /* fits “at”/“in” */
+      text-align: center;
+      background: transparent;
+      margin: 0 6px;
+      padding: 2px 0 1px;
+      transition: border-color .2s ease;
+    }
+    input[type="text"].blank:focus{
+      outline: none;
+      border-bottom: 2px solid var(--gold);
+    }
+
+    /* ---------- PAGE 2 COMPACT LAYOUT + RIGHT NUMBERS ---------- */
+    /* Container for page 2 uses grid (two columns on wide screens), 1.5x spacing */
+    .exercise.translate{
+      counter-reset: arnum;        /* start numbering */
+      max-width: 1000px;
+      margin: 0 auto;
+      font-size: 17px;
+      line-height: 1.5;            /* 1.5× spacing */
+      display: grid;
+      grid-template-columns: 1fr;  /* default: single column (mobile) */
+      gap: 10px 24px;              /* row gap, column gap */
+    }
+    @media (min-width: 900px){
+      .exercise.translate{
+        grid-template-columns: 1fr 1fr;  /* two columns on wider screens */
+      }
+    }
+    .item{
+      counter-increment: arnum;    /* increase number per item, DOM order preserved */
+      margin: 0;
+    }
+
+    /* Arabic prompt styling (RIGHT-ALIGNED, with number on the right) */
+    .ar{
+      position: relative;
+      direction: rtl;
+      unicode-bidi: isolate;
+      display: block;
+      text-align: right;
+      padding-right: 28px;         /* space for the number chip on the right */
+      margin: 0 0 4px 0;
+      line-height: 1.5;            /* ensure 1.5× on the prompt itself */
+    }
+    .ar::before{
+      content: counter(arnum) ".";
+      position: absolute;
+      right: 0; top: 0;
+      font-weight: 700;
+      color: var(--black);
+    }
+
+    /* Full-sentence inputs (tighter, 1.5×) */
+    input[type="text"].full{
+      width: 100%;
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid var(--muted);
+      padding: 4px 2px 3px;
+      font-size: 17px;
+      margin: 0 0 4px 0;
+      line-height: 1.5;            /* match spacing */
+    }
+    input[type="text"].full:focus{
+      outline: none;
+      border-bottom: 2px solid var(--gold);
+    }
+
+    /* Bottom-right actions (white, gold border; hover gold with white text) */
+    .actions-fixed{
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      z-index: 10;
+    }
+    .btn{
+      background: #fff;
+      color: #000;                   /* black text by default */
+      border: 2px solid var(--gold);
+      border-radius: 26px;
+      padding: 10px 18px;
+      font-size: 16px;
+      cursor: pointer;
+      transition: background-color .15s ease, color .15s ease, border-color .15s ease;
+    }
+    .btn:hover{
+      background: var(--gold);
+      color: #fff;                   /* white text on hover */
+      border-color: var(--gold);
+    }
+
+    /* Correct/incorrect feedback */
+    .ok{ color: green; font-weight: bold; }
+    .bad{ color: red; font-weight: bold; }
+
+    /* Page sections */
+    section[hidden]{ display: none; }
+
+    @media (max-width: 600px){
+      body{ margin: 22px; padding-top: 130px; }
+      h1{ font-size: 26px; }
+      .identity .company{ font-size: 18px; }
+      .identity .name{ font-size: 14px; }
+      input[type="text"].blank{ width: 44px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Top-left identity -->
+  <div class="identity">
+    <div class="company">iSpeak</div>
+    <div class="name">Adam Egbaria</div>
+  </div>
+
+  <!-- Top navigation -->
+  <div class="nav">
+    <button id="tab1" class="active" onclick="showPage('page1')">Page 1: in VS at</button>
+    <button id="tab2" onclick="showPage('page2')">Page 2: Translate (AR → EN)</button>
+  </div>
+
+  <!-- PAGE 1: Fill in the blank (in VS at) -->
+  <section id="page1">
+    <h1>in VS at</h1>
+    <hr class="separator" />
+
+    <!-- Instructions block (English + Arabic directly underneath) -->
+    <div class="instructions-block">
+      <div class="instructions-row">
+        <button id="globeToggle"
+                class="globe-btn"
+                aria-controls="translationBox"
+                aria-expanded="false"
+                onclick="toggleTranslation()">🌐</button>
+        <span>Complete the following sentences using <strong>at</strong> or <strong>in</strong>.</span>
+      </div>
+      <div id="translationBox" class="translation" hidden aria-live="polite">
+        <p>اكمل الجمل التالية باستخدام in أو at.</p>
+      </div>
+    </div>
+
+    <!-- Exercise -->
+    <div class="exercise">
+      1. My brother is <input type="text" id="q1" class="blank" aria-label="Q1"> work right now.<br>
+      2. We are waiting <input type="text" id="q2" class="blank" aria-label="Q2"> the cinema for the movie to start.<br>
+      3. She is cooking <input type="text" id="q3" class="blank" aria-label="Q3"> the kitchen.<br>
+      4. I left my bag <input type="text" id="q4" class="blank" aria-label="Q4"> the classroom.<br>
+      5. He is studying <input type="text" id="q5" class="blank" aria-label="Q5"> the library.<br>
+      6. We met some friends <input type="text" id="q6" class="blank" aria-label="Q6"> the airport.<br>
+      7. The teacher is <input type="text" id="q7" class="blank" aria-label="Q7"> the staff room.<br>
+      8. We had dinner <input type="text" id="q8" class="blank" aria-label="Q8"> the restaurant.<br>
+      9. She is cooking <input type="text" id="q9" class="blank" aria-label="Q9"> home right now.<br>
+      10. My parents are <input type="text" id="q10" class="blank" aria-label="Q10"> the hospital visiting a friend.
+    </div>
+  </section>
+
+  <!-- PAGE 2: Translate Arabic → English (use in/at) -->
+  <section id="page2" hidden>
+    <h1>Translate the following Arabic sentences into English, using in or at.</h1>
+    <hr class="separator" />
+
+    <!-- Compact two-column exercise with right-side numbers -->
+    <div class="exercise translate">
+      <div class="item">
+        <div class="ar">أنا في المطبخ.</div>
+        <input type="text" id="t1" class="full" placeholder="Type the English sentence here…" aria-label="T1" />
+      </div>
+
+      <div class="item">
+        <div class="ar">هي في الصف.</div>
+        <input type="text" id="t2" class="full" placeholder="Type the English sentence here…" aria-label="T2" />
+      </div>
+
+      <div class="item">
+        <div class="ar">هو في المكتب.</div>
+        <input type="text" id="t3" class="full" placeholder="Type the English sentence here…" aria-label="T3" />
+      </div>
+
+      <div class="item">
+        <div class="ar">الأطفال في الغرفة.</div>
+        <input type="text" id="t4" class="full" placeholder="Type the English sentence here…" aria-label="T4" />
+      </div>
+
+      <div class="item">
+        <div class="ar">هو في العمل الآن.</div>
+        <input type="text" id="t5" class="full" placeholder="Type the English sentence here…" aria-label="T5" />
+      </div>
+
+      <div class="item">
+        <div class="ar">سنلتقي في المطار.</div>
+        <input type="text" id="t6" class="full" placeholder="Type the English sentence here…" aria-label="T6" />
+      </div>
+
+      <div class="item">
+        <div class="ar">هم في السينما.</div>
+        <input type="text" id="t7" class="full" placeholder="Type the English sentence here…" aria-label="T7" />
+      </div>
+
+      <div class="item">
+        <div class="ar">والداي في المستشفى.</div>
+        <input type="text" id="t8" class="full" placeholder="Type the English sentence here…" aria-label="T8" />
+      </div>
+    </div>
+  </section>
+
+  <!-- Bottom-right fixed actions: Check + Reset (works for current page) -->
+  <div class="actions-fixed">
+    <button class="btn" onclick="checkAnswers()">Check Answers</button>
+    <button class="btn" onclick="resetAnswers()">Reset</button>
+  </div>
+
+  <script>
+    /* ---------- PAGE MANAGEMENT ---------- */
+    let currentPage = 'page1';
+    function showPage(id){
+      document.getElementById('page1').hidden = (id !== 'page1');
+      document.getElementById('page2').hidden = (id !== 'page2');
+      document.getElementById('tab1').classList.toggle('active', id==='page1');
+      document.getElementById('tab2').classList.toggle('active', id==='page2');
+      currentPage = id;
+      window.scrollTo({top: 0, behavior: 'smooth'});
+    }
+
+    /* ---------- PAGE 1 (in vs at blanks) ---------- */
+    const answers1 = {
+      q1: "at", q2: "at", q3: "in", q4: "in", q5: "in",
+      q6: "at", q7: "in", q8: "at", q9: "at", q10: "at"
+    };
+
+    function checkAnswersPage1(){
+      for(const key in answers1){
+        const input = document.getElementById(key);
+        if(!input) continue;
+        const val = (input.value || "").trim().toLowerCase();
+        input.classList.remove("ok","bad");
+        input.classList.add(val === answers1[key] ? "ok" : "bad");
+      }
+    }
+
+    function resetAnswersPage1(){
+      for(const key in answers1){
+        const input = document.getElementById(key);
+        if(!input) continue;
+        input.value = "";
+        input.classList.remove("ok","bad");
+      }
+    }
+
+    // Toggle translation visibility under instructions (Page 1)
+    function toggleTranslation(){
+      const box = document.getElementById('translationBox');
+      const btn = document.getElementById('globeToggle');
+      const isHidden = box.hasAttribute('hidden');
+      if(isHidden){
+        box.removeAttribute('hidden');
+        btn.setAttribute('aria-expanded','true');
+        box.animate([{opacity:0},{opacity:1}], {duration:180, fill:'forwards'});
+      }else{
+        const anim = box.animate([{opacity:1},{opacity:0}], {duration:150, fill:'forwards'});
+        anim.onfinish = () => {
+          box.setAttribute('hidden','');
+          btn.setAttribute('aria-expanded','false');
+        };
+      }
+    }
+
+    /* ---------- PAGE 2 (Arabic → English translation) ---------- */
+    function norm(s){
+      return (s || "")
+        .toLowerCase()
+        .replace(/\s+/g,' ')
+        .replace(/\s*\.\s*$/,'')
+        .trim();
+    }
+
+    const answers2 = {
+      t1: ["i am in the kitchen"],
+      t2: ["she is in the classroom", "she is in class"],
+      t3: ["he is in the office"],
+      t4: ["the children are in the room", "the kids are in the room"],
+      t5: ["he is at work now", "he is at work"],
+      t6: ["we will meet at the airport", "we will meet at airport"],
+      t7: ["they are at the cinema"],
+      t8: ["my parents are at the hospital", "my parents are at hospital"]
+    };
+
+    function checkAnswersPage2(){
+      for(const key in answers2){
+        const input = document.getElementById(key);
+        if(!input) continue;
+        const user = norm(input.value);
+        const correct = answers2[key].some(acc => user === norm(acc));
+        input.classList.remove("ok","bad");
+        input.classList.add(correct ? "ok" : "bad");
+      }
+    }
+
+    function resetAnswersPage2(){
+      for(const key in answers2){
+        const input = document.getElementById(key);
+        if(!input) continue;
+        input.value = "";
+        input.classList.remove("ok","bad");
+      }
+    }
+
+    /* ---------- DISPATCH BUTTONS ---------- */
+    function checkAnswers(){
+      if(currentPage === 'page1') checkAnswersPage1();
+      else checkAnswersPage2();
+    }
+    function resetAnswers(){
+      if(currentPage === 'page1') resetAnswersPage1();
+      else resetAnswersPage2();
+    }
+  </script>
+</body>
+</html>
